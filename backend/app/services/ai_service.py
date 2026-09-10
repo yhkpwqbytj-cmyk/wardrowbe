@@ -37,6 +37,7 @@ class ClothingTags(BaseModel):
     formality: str | None = None
     season: list[str] = []
     fit: str | None = None
+    size: str | None = None
     occasion: list[str] = []
     brand: str | None = None
     condition: str | None = None
@@ -349,8 +350,10 @@ class AIService:
             # Auto-orient based on EXIF
             img = ImageOps.exif_transpose(img)
 
-            # Resize to max 512x512 for faster AI processing
-            max_size = 512
+            # Resize to a size that keeps label/tag text legible for OCR.
+            # 512px destroyed tag print; 1536 keeps it readable while
+            # staying fast enough on a local vision model.
+            max_size = 1536
             img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
 
             # Convert to JPEG bytes
@@ -460,6 +463,29 @@ class AIService:
         tags.style = validate_list(data.get("style", []), VALID_STYLES)
         tags.season = validate_list(data.get("season", []), VALID_SEASONS)
         tags.fit = validate_value(data.get("fit"), VALID_FIT)
+
+        # Free-text fields: no whitelist, so the model's reading of the
+        # tag/label survives even when it is not in a fixed vocabulary.
+        def _clean_text(value: object) -> str | None:
+            if not value or not isinstance(value, str):
+                return None
+            return value.strip() or None
+
+        brand = _clean_text(data.get("brand"))
+        tags.brand = brand[:100] if brand else None
+        size = _clean_text(data.get("size"))
+        tags.size = size[:50] if size else None
+        tags.condition = _clean_text(data.get("condition"))
+        tags.features = [
+            v.strip().lower()
+            for v in (data.get("features") or [])
+            if isinstance(v, str) and v.strip()
+        ][:10]
+        tags.occasion = [
+            v.strip().lower()
+            for v in (data.get("occasion") or [])
+            if isinstance(v, str) and v.strip()
+        ][:10]
         tags.confidence = compute_tag_completeness(tags)
 
         logger.info(

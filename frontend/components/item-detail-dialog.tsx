@@ -90,6 +90,7 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
     type: '',
     subtype: '',
     brand: '',
+    size: '',
     primary_color: '',
     notes: '',
     favorite: false,
@@ -123,6 +124,7 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
         type: item.type,
         subtype: item.subtype || '',
         brand: item.brand || '',
+        size: item.size || '',
         primary_color: item.primary_color || '',
         notes: item.notes || '',
         favorite: item.favorite,
@@ -144,6 +146,7 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
           type: editForm.type,
           subtype: editForm.subtype || undefined,
           brand: editForm.brand || undefined,
+          size: editForm.size || undefined,
           primary_color: editForm.primary_color || undefined,
           notes: editForm.notes || undefined,
           favorite: editForm.favorite,
@@ -588,6 +591,14 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
                     />
                   </div>
                   <div className="space-y-2">
+                    <Label>Size</Label>
+                    <Input
+                      value={editForm.size}
+                      onChange={(e) => setEditForm({ ...editForm, size: e.target.value })}
+                      placeholder="M, L, 32x30..."
+                    />
+                  </div>
+                  <div className="space-y-2">
                     <Label>{t('primaryColor')}</Label>
                     <div className="flex gap-2">
                       <Select
@@ -672,10 +683,10 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
                         <span className="text-muted-foreground">• {item.subtype}</span>
                       )}
                     </div>
-                    {item.brand && (
+                    {(item.brand || item.size) && (
                       <div className="flex items-center gap-2 text-sm">
                         <Tag className="h-4 w-4 text-muted-foreground" />
-                        <span>{item.brand}</span>
+                        <span>{[item.brand, item.size].filter(Boolean).join(' • ')}</span>
                       </div>
                     )}
                     {colorInfo && (

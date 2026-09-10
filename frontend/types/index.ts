@@ -27,6 +27,7 @@ export interface ClothingItem {
   last_worn_at?: string;
   name?: string;
   brand?: string;
+  size?: string;
   favorite: boolean;
   is_archived: boolean;
   created_at: string;

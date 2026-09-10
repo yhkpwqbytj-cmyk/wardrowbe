@@ -113,6 +113,8 @@ def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> 
 
     fields = {
         "type": tags.type,
+        "brand": tags.brand,
+        "size": tags.size,
         "subtype": tags.subtype,
         "primary_color": tags.primary_color,
         "colors": tags.colors,
