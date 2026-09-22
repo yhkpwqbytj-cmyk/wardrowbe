@@ -17,7 +17,7 @@ import logging
 import threading
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,13 @@ def extract_garment_crops(image_bytes: bytes, model_id: str | None = None) -> li
 
     model, processor = _load_model(model_id or DEFAULT_MODEL_ID)
 
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    # iPhone JPEGs store orientation in EXIF, not in the pixels. Without
+    # transposing first, segmentation runs on a sideways buffer: crops come
+    # out transposed and garments on the far side get dropped. The crops we
+    # re-encode carry no EXIF, so nothing downstream can correct it later.
+    img = Image.open(io.BytesIO(image_bytes))
+    img = ImageOps.exif_transpose(img)
+    img = img.convert("RGB")
     if max(img.size) > MAX_INPUT_DIM:
         img.thumbnail((MAX_INPUT_DIM, MAX_INPUT_DIM), Image.Resampling.LANCZOS)
     width, height = img.size

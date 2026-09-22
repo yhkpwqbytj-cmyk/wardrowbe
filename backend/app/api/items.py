@@ -1220,7 +1220,14 @@ async def get_tagging_progress(
 # detected garment. Replaces the cloud-only endpoint the iOS app expects
 # (upstream issue #199). Extraction model: SegFormer-B2 (ATR), see
 # app/services/outfit_extraction.py. Validated in spikes/001-*.
+#
+# One extraction at a time: torch holds all cores for a single inference, so
+# concurrent uploads queue here instead of fighting over the box (the arq
+# worker and the rest of the API stay responsive either way).
 # ---------------------------------------------------------------------------
+_extraction_semaphore = asyncio.Semaphore(1)
+
+
 @router.post("/from-outfit-photo", response_model=FromOutfitPhotoResponse)
 async def create_items_from_outfit_photo(
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -1242,13 +1249,14 @@ async def create_items_from_outfit_photo(
             detail="Invalid image file. Supported formats: JPEG, PNG, WebP, HEIC",
         )
 
-    try:
-        crops = await asyncio.wait_for(
-            asyncio.to_thread(
+    async def _run_extraction() -> list[dict]:
+        async with _extraction_semaphore:
+            return await asyncio.to_thread(
                 extract_garment_crops, content, settings.outfit_extraction_model
-            ),
-            timeout=180,
-        )
+            )
+
+    try:
+        crops = await asyncio.wait_for(_run_extraction(), timeout=180)
     except TimeoutError:
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
@@ -1268,23 +1276,41 @@ async def create_items_from_outfit_photo(
         )
 
     created: list[ClothingItem] = []
+    failures = 0
     for crop in crops:
+        image_paths: dict | None = None
         try:
             image_paths = await image_service.process_and_store(
                 user_id=current_user.id,
                 image_data=crop["jpeg_bytes"],
                 original_filename=f"outfit-{crop['name']}.jpg",
             )
-            item = await item_service.create(
-                user_id=current_user.id,
-                item_data=ItemCreate(type="unknown"),
-                image_paths=image_paths,
-            )
+            # Savepoint per crop: a DB failure here must not poison the session
+            # and take every later crop (and the final commit) down with it.
+            async with db.begin_nested():
+                item = await item_service.create(
+                    user_id=current_user.id,
+                    item_data=ItemCreate(type="unknown"),
+                    image_paths=image_paths,
+                )
             created.append(item)
         except Exception as e:
+            failures += 1
             logger.warning(f"Failed to create item from {crop['name']} crop: {e}")
+            if image_paths:
+                try:
+                    image_service.delete_images(image_paths)
+                except Exception:
+                    logger.warning(f"Cleanup failed for {crop['name']} crop files")
+
+    if failures:
+        logger.warning(
+            f"Outfit photo: {failures}/{len(crops)} crops could not be saved"
+        )
 
     if not created:
+        # Nothing committed for this request; drop any partial state.
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to save the detected garments. Please try again.",
