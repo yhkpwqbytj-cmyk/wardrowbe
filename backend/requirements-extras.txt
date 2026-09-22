@@ -6,3 +6,5 @@ rembg[cpu]==2.0.81
 torch
 torchvision
 transformers
+# Product-image lookup for confidently-identified items (worker)
+ddgs

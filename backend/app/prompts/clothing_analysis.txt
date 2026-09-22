@@ -4,6 +4,7 @@ Analyze the MAIN clothing item in this image. Use ONLY these values:
 
 TYPE (required, pick one):
 shirt, t-shirt, top, pants, jeans, shorts, dress, jumpsuit, skirt, jacket, coat, sweater, hoodie, blazer, vest, cardigan, polo, blouse, tank-top, shoes, sneakers, boots, sandals, socks, tie, hat, scarf, belt, bag, accessories
+NOTE: a women's sheer/lace/sleeveless fashion top is "top" (or "tank-top" for plain sleeveless) — "vest" is only for knitted or tailored layering vests.
 
 SUBTYPE (optional): A more specific name within the type. Examples:
   - shirt → henley, button-down, oxford, flannel, hawaiian, camp-collar
@@ -51,7 +52,7 @@ CONDITION (optional, pick one or null):
 new, like-new, good, fair, worn
 
 FEATURES (optional list, pick any that apply, or []):
-logo, pocket, buttons, zipper, hood, collar, long-sleeve, short-sleeve, embroidery, print, distressed, stretch, water-resistant
+logo, pocket, buttons, zipper, hood, collar, long-sleeve, short-sleeve, embroidery, print, distressed, stretch, water-resistant, lace
 
 OCCASION (optional list, pick any that apply, or []):
 everyday, work, formal, sports, outdoor, party, lounge, beach

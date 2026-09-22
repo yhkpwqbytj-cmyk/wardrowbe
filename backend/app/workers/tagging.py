@@ -92,6 +92,30 @@ async def clear_ai_started_at(ctx: dict, item_id: str) -> None:
         pass
 
 
+async def _swap_product_image_best_effort(ctx: dict, item_id: str, product: str) -> None:
+    """Upgrade the item's photo to a brand product image when possible.
+
+    Must never fail the tagging job: the tags are already saved, and the
+    user's own photo stays in place on any failure.
+    """
+    if not get_settings().product_image_swap_enabled:
+        return
+    try:
+        from app.services.product_image import swap_item_to_product_image
+
+        db = get_db_session(ctx)
+        try:
+            swapped = await asyncio.wait_for(
+                swap_item_to_product_image(db, UUID(item_id), product), timeout=60
+            )
+            if swapped:
+                logger.info(f"Product-image swap complete for item {item_id}")
+        finally:
+            await db.close()
+    except Exception as e:
+        logger.warning(f"Product-image swap skipped for item {item_id}: {e}")
+
+
 def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> dict[str, Any]:
     """Convert ClothingTags to item database fields."""
     # Build the tags JSONB object for frontend display
@@ -307,7 +331,7 @@ async def tag_item_image(ctx: dict, item_id: str, image_path: str) -> dict[str, 
             await db.commit()
             logger.info(f"Updated item {item_id} with AI tags (status=ready)")
 
-            return {
+            result = {
                 "status": "success",
                 "item_id": item_id,
                 "tags": tags.model_dump(exclude={"raw_response"}),
@@ -315,6 +339,14 @@ async def tag_item_image(ctx: dict, item_id: str, image_path: str) -> dict[str, 
 
         finally:
             await db.close()
+
+        # Best-effort, after the tagging session is closed: if the AI
+        # confidently identified a specific product, try to upgrade the photo
+        # to a brand product image (the user's photo is preserved either way).
+        if tags.product:
+            await _swap_product_image_best_effort(ctx, item_id, tags.product)
+
+        return result
 
     except asyncio.CancelledError:
         # A cancelled attempt (worker shutdown, or cancel_item_analysis's abort) must

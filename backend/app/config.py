@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     # full-outfit photo into per-garment crops (cloud-only upstream; issue #199).
     outfit_extraction_model: str = Field(default="mattmdjaga/segformer_b2_clothes")
 
+    # When tagging confidently identifies a specific product (tags.product),
+    # swap the item photo for a brand product image (user's photo is kept).
+    product_image_swap_enabled: bool = Field(default=True)
+
     @field_validator("ai_reasoning_effort", mode="before")
     @classmethod
     def normalize_reasoning_effort(cls, v: str | None) -> str | None:
