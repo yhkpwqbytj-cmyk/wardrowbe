@@ -34,6 +34,7 @@ from app.schemas.item import (
     BulkSelectionRequest,
     BulkUploadResponse,
     BulkUploadResult,
+    FromOutfitPhotoResponse,
     ItemCreate,
     ItemFilter,
     ItemImageResponse,
@@ -1211,6 +1212,123 @@ async def get_tagging_progress(
         avg_duration_seconds=round(avg_duration, 1) if avg_duration is not None else None,
         eta_seconds=eta,
         concurrency=concurrency,
+    )
+
+
+# ---------------------------------------------------------------------------
+# "Add outfit from photo": one photo of a full outfit → one wardrobe item per
+# detected garment. Replaces the cloud-only endpoint the iOS app expects
+# (upstream issue #199). Extraction model: SegFormer-B2 (ATR), see
+# app/services/outfit_extraction.py. Validated in spikes/001-*.
+# ---------------------------------------------------------------------------
+@router.post("/from-outfit-photo", response_model=FromOutfitPhotoResponse)
+async def create_items_from_outfit_photo(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    image: UploadFile = File(...),
+) -> FromOutfitPhotoResponse:
+    # Lazy import: pulling torch/transformers in at module import would slow
+    # every backend start; the extraction path pays the load cost first use.
+    from app.services.outfit_extraction import extract_garment_crops
+
+    image_service = ImageService()
+    item_service = ItemService(db)
+
+    content = await image.read()
+    content_type = image.content_type or "application/octet-stream"
+    if not image_service.validate_image(content, content_type):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid image file. Supported formats: JPEG, PNG, WebP, HEIC",
+        )
+
+    try:
+        crops = await asyncio.wait_for(
+            asyncio.to_thread(
+                extract_garment_crops, content, settings.outfit_extraction_model
+            ),
+            timeout=180,
+        )
+    except TimeoutError:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Garment extraction timed out. Please try again.",
+        ) from None
+    except Exception as e:
+        logger.exception(f"Outfit extraction failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not analyze the photo. Please try again.",
+        ) from None
+
+    if not crops:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No garments detected. Try a well-lit, full-body photo.",
+        )
+
+    created: list[ClothingItem] = []
+    for crop in crops:
+        try:
+            image_paths = await image_service.process_and_store(
+                user_id=current_user.id,
+                image_data=crop["jpeg_bytes"],
+                original_filename=f"outfit-{crop['name']}.jpg",
+            )
+            item = await item_service.create(
+                user_id=current_user.id,
+                item_data=ItemCreate(type="unknown"),
+                image_paths=image_paths,
+            )
+            created.append(item)
+        except Exception as e:
+            logger.warning(f"Failed to create item from {crop['name']} crop: {e}")
+
+    if not created:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to save the detected garments. Please try again.",
+        )
+
+    # Commit before enqueuing: the worker runs on its own connection and must
+    # be able to see the rows when it dequeues (same dance as create_item).
+    await db.commit()
+
+    if settings.effective_ai_vision_enabled:
+        try:
+            redis = await create_pool(get_redis_settings())
+            try:
+                for item in created:
+                    full_image_path = f"{settings.storage_path}/{item.image_path}"
+                    job = await redis.enqueue_job(
+                        "tag_item_image",
+                        str(item.id),
+                        full_image_path,
+                        _queue_name=TAGGING_QUEUE,
+                    )
+                    item.ai_job_id = job.job_id
+                await db.commit()
+                logger.info(f"Queued AI tagging for {len(created)} items from outfit photo")
+            finally:
+                await redis.aclose()
+        except Exception as e:
+            logger.error(f"Failed to queue AI tagging for outfit photo items: {e}")
+    else:
+        for item in created:
+            await item_service.mark_pending(item, set_ready=True)
+
+    # updated_at is a server default: never loaded on the instance until
+    # refreshed, and touching it during serialization would lazy-load in async
+    # context (MissingGreenlet). Targeted refresh only — a full refresh would
+    # expire the additional_images relationship that create() pre-loaded, and
+    # serialization would trip over it the same way. Same pattern as
+    # create_item.
+    for item in created:
+        await db.refresh(item, attribute_names=["updated_at"])
+
+    return FromOutfitPhotoResponse(
+        items=[ItemResponse.model_validate(i) for i in created],
+        items_created=len(created),
     )
 
 

@@ -216,6 +216,13 @@ class ItemListResponse(BaseModel):
     has_more: bool
 
 
+class FromOutfitPhotoResponse(BaseModel):
+    """Response for POST /items/from-outfit-photo (one item per detected garment)."""
+
+    items: list[ItemResponse]
+    items_created: int
+
+
 class ItemFilter(BaseModel):
     type: str | None = None
     subtype: str | None = None

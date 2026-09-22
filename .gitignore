@@ -65,3 +65,4 @@ testing/
 .playwright-mcp
 *.review.yml
 *-test.yml
+spikes/

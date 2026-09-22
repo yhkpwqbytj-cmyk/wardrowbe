@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     ai_max_tokens: int = Field(default=8000)
     ai_reasoning_effort: str | None = Field(default="none")
 
+    # "Add outfit from photo": SegFormer human-parsing model that splits one
+    # full-outfit photo into per-garment crops (cloud-only upstream; issue #199).
+    outfit_extraction_model: str = Field(default="mattmdjaga/segformer_b2_clothes")
+
     @field_validator("ai_reasoning_effort", mode="before")
     @classmethod
     def normalize_reasoning_effort(cls, v: str | None) -> str | None:
