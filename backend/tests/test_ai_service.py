@@ -121,6 +121,30 @@ class TestTagParsing:
         # Confidence is now computed by compute_tag_completeness: type only = 0.25
         assert tags.confidence == 0.25
 
+    def test_parse_product_and_brand(self):
+        """Free-text brand/product/size survive parsing (designer item case)."""
+        service = AIService()
+        response = """
+        {
+            "type": "bag",
+            "primary_color": "brown",
+            "brand": "Louis Vuitton",
+            "product": "Louis Vuitton Métis",
+            "size": null,
+            "condition": "good"
+        }
+        """
+        tags = service._parse_tags_from_response(response)
+        assert tags.brand == "Louis Vuitton"
+        assert tags.product == "Louis Vuitton Métis"
+        assert tags.condition == "good"
+
+    def test_parse_product_missing_is_none(self):
+        service = AIService()
+        response = '{"type": "shirt", "primary_color": "blue"}'
+        tags = service._parse_tags_from_response(response)
+        assert tags.product is None
+
     def test_parse_valid_formality(self):
         """Test parsing formality levels."""
         service = AIService()

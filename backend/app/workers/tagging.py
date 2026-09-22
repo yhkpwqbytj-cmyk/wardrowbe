@@ -105,6 +105,7 @@ def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> 
         "fit": tags.fit,
         "occasion": tags.occasion or [],
         "brand": tags.brand,
+        "product": tags.product,
         "condition": tags.condition,
         "features": tags.features or [],
     }
@@ -115,6 +116,7 @@ def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> 
         "type": tags.type,
         "brand": tags.brand,
         "size": tags.size,
+        "name": tags.product,
         "subtype": tags.subtype,
         "primary_color": tags.primary_color,
         "colors": tags.colors,

@@ -6,17 +6,18 @@ TYPE (required, pick one):
 shirt, t-shirt, top, pants, jeans, shorts, dress, jumpsuit, skirt, jacket, coat, sweater, hoodie, blazer, vest, cardigan, polo, blouse, tank-top, shoes, sneakers, boots, sandals, socks, tie, hat, scarf, belt, bag, accessories
 
 SUBTYPE (optional): A more specific name within the type. Examples:
-- shirt → henley, button-down, oxford, flannel, hawaiian, camp-collar
-- pants → chinos, joggers, cargo, trousers, leggings, sweatpants
-- dress → sundress, slip-dress, maxi, midi, wrap, shirt-dress, a-line
-- jacket → denim-jacket, bomber, parka, windbreaker, trucker, anorak
-- shoes → loafers, oxfords, mules, flats, heels, platforms
-- sneakers → low-top, high-top, chunky, slip-on
-- boots → ankle, chelsea, combat, knee-high, rain
-- skirt → mini, midi, maxi, pleated, wrap, pencil
-- sweater → pullover, crewneck, turtleneck, v-neck
-- socks → ankle, crew, knee-high, no-show, dress, athletic
-- tie → necktie, bow-tie, bolo
+  - shirt → henley, button-down, oxford, flannel, hawaiian, camp-collar
+  - top → corset, bustier, cami, crop-top
+  - pants → chinos, joggers, cargo, trousers, leggings, sweatpants
+  - dress → sundress, slip-dress, maxi, midi, wrap, shirt-dress, a-line
+  - jacket → denim-jacket, bomber, parka, windbreaker, trucker, anorak, military, field-jacket
+  - shoes → loafers, oxfords, mules, flats, heels, platforms
+  - sneakers → low-top, high-top, chunky, slip-on
+  - boots → ankle, chelsea, combat, knee-high, rain
+  - skirt → mini, midi, maxi, pleated, wrap, pencil
+  - sweater → pullover, crewneck, turtleneck, v-neck
+  - socks → ankle, crew, knee-high, no-show, dress, athletic
+  - tie → necktie, bow-tie, bolo
 Use null if the type is specific enough (e.g. jeans, hoodie, blazer).
 
 PRIMARY_COLOR (required, pick one):
@@ -40,7 +41,9 @@ spring, summer, fall, winter, all-season
 FIT (optional, pick one or null):
 slim, regular, relaxed, oversized, tailored, cropped
 
-BRAND (optional): Read the brand, designer, or maker name printed on the garment, its tag, or its label. Return the name as short text (e.g. "Nike", "Ralph Lauren"). Use null if no brand is visible. NEVER guess a brand from the garment style alone.
+BRAND (optional): Read the brand, designer, or maker name from the garment, its tag, label, logo, or monogram — monograms and logo hardware count (e.g. "Nike", "Ralph Lauren", "Louis Vuitton"). Use null if no brand is visible. NEVER guess a brand from the garment style alone.
+
+PRODUCT (optional): If the item is a recognizable branded product with a well-known model or line name (designer bags, signature sneakers, iconic pieces), give the full product name, brand first (e.g. "Louis Vuitton Métis", "Nike Air Force 1"). Use null if you cannot identify a specific model with confidence. NEVER invent a model name. This becomes the item's title, so only fill it when confident.
 
 SIZE (optional): Read the size from the tag or label if visible (e.g. "M", "L", "32x30", "40"). Return it exactly as printed. Use null if no size is visible.
 
@@ -54,4 +57,4 @@ OCCASION (optional list, pick any that apply, or []):
 everyday, work, formal, sports, outdoor, party, lounge, beach
 
 Output this exact JSON structure (a single object, NOT wrapped in an array):
-{{"type":"TYPE","subtype":null,"primary_color":"COLOR","colors":["COLOR1"],"pattern":"PATTERN","material":null,"formality":"FORMALITY","style":["STYLE1"],"season":["SEASON1","SEASON2"],"fit":null,"brand":null,"size":null,"condition":null,"features":[],"occasion":[]}}
+{{"type":"TYPE","subtype":null,"primary_color":"COLOR","colors":["COLOR1"],"pattern":"PATTERN","material":null,"formality":"FORMALITY","style":["STYLE1"],"season":["SEASON1","SEASON2"],"fit":null,"brand":null,"size":null,"product":null,"condition":null,"features":[],"occasion":[]}}

@@ -17,7 +17,8 @@ import logging
 import threading
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
+from scipy import ndimage
 
 logger = logging.getLogger(__name__)
 
@@ -93,13 +94,27 @@ def extract_garment_crops(image_bytes: bytes, model_id: str | None = None) -> li
             mask |= seg == i
         return mask
 
+    def cleaned_mask(mask: np.ndarray) -> np.ndarray:
+        # Raw segmentation is noisy: stray specks, ragged edges, small gaps.
+        # Close small gaps first, drop fragments that are tiny relative to the
+        # garment's main body, then pad the edge so the cutout doesn't look
+        # torn. (Real-world test: without this, jacket/top crops came out as
+        # fragmented collages with pieces of background and headless chunks.)
+        closed = ndimage.binary_closing(mask, structure=np.ones((9, 9)))
+        labeled, count = ndimage.label(closed)
+        if count > 1:
+            sizes = np.bincount(labeled.ravel())
+            keep_ids = np.nonzero(sizes[1:] >= sizes[1:].max() * 0.2)[0] + 1
+            closed = np.isin(labeled, keep_ids)
+        return ndimage.binary_dilation(closed, structure=np.ones((3, 3)), iterations=2)
+
     regions: dict[str, np.ndarray] = {}
     for label_id, name in SINGLE.items():
-        m = merged_mask((label_id,))
-        if m.any() and m.sum() / (width * height) >= MIN_PIXEL_SHARE:
+        m = cleaned_mask(merged_mask((label_id,)))
+        if m.sum() / (width * height) >= MIN_PIXEL_SHARE:
             regions[name] = m
-    shoes = merged_mask(SHOES)
-    if shoes.any() and shoes.sum() / (width * height) >= MIN_PIXEL_SHARE:
+    shoes = cleaned_mask(merged_mask(SHOES))
+    if shoes.sum() / (width * height) >= MIN_PIXEL_SHARE:
         regions["shoes"] = shoes
 
     ordered = sorted(regions.items(), key=lambda kv: -int(kv[1].sum()))[:MAX_GARMENTS]
@@ -117,8 +132,11 @@ def extract_garment_crops(image_bytes: bytes, model_id: str | None = None) -> li
 
         crop = img.crop((x1, y1, x2 + 1, y2 + 1))
         mask_crop = mask[y1 : y2 + 1, x1 : x2 + 1]
+        alpha = Image.fromarray((mask_crop * 255).astype(np.uint8))
+        # feather by a pixel so cutout edges don't look chipped
+        alpha = alpha.filter(ImageFilter.GaussianBlur(0.8))
         flat = Image.new("RGB", crop.size, (255, 255, 255))
-        flat.paste(crop, (0, 0), Image.fromarray((mask_crop * 255).astype(np.uint8)))
+        flat.paste(crop, (0, 0), alpha)
         buffer = io.BytesIO()
         flat.save(buffer, format="JPEG", quality=92)
 

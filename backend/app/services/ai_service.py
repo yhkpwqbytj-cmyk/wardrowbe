@@ -38,6 +38,7 @@ class ClothingTags(BaseModel):
     season: list[str] = []
     fit: str | None = None
     size: str | None = None
+    product: str | None = None
     occasion: list[str] = []
     brand: str | None = None
     condition: str | None = None
@@ -475,6 +476,8 @@ class AIService:
         tags.brand = brand[:100] if brand else None
         size = _clean_text(data.get("size"))
         tags.size = size[:50] if size else None
+        product = _clean_text(data.get("product"))
+        tags.product = product[:100] if product else None
         tags.condition = _clean_text(data.get("condition"))
         tags.features = [
             v.strip().lower()
