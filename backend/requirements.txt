@@ -18,7 +18,7 @@ PyJWT[crypto]>=2.8.0
 httpx>=0.26.0
 
 # Image processing
-pillow>=10.2.0
+pillow>=13.0.0
 pillow-heif>=0.14.0
 
 # Background jobs

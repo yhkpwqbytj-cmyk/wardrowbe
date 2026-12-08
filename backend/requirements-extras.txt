@@ -1,6 +1,6 @@
 # Optional dependencies — install for extra features
 # Background removal (adds ~500MB for model weights)
-rembg[cpu]==2.0.81
+rembg[cpu]==2.0.89
 # "Add outfit from photo" garment extraction (SegFormer + torch; adds ~1.5GB)
 # Model weights (mattmdjaga/segformer_b2_clothes) are pre-baked into the image.
 torch
